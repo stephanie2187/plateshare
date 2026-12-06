@@ -197,7 +197,7 @@ function saveRecipeForm($form, $user, $edit = false, $photoFile = null) {
     $instructions = trim($form['recipeText'] ?? '');
     $difficulty = $form['difficultyLevel'] ?? '';
     $prepTime = filter_var($form['prepTime'] ?? '', FILTER_VALIDATE_INT);
-    $photo = trim($form['photo'] ?? '');
+    $photo = '';
 
     if (
         !$title || !$instructions || strlen($title) > 150 ||
@@ -233,16 +233,8 @@ function saveRecipeForm($form, $user, $edit = false, $photoFile = null) {
 
     $removePhoto = !empty($form['removePhoto']);
 
-    if ($removePhoto) {
-        $photo = '';
-    } else {
-        $newPhoto = uploadedPhoto($photoFile);
-
-        if ($newPhoto !== null) {
-            $photo = $newPhoto;
-        }
-
-        validatePhotoValue($photo);
+    if (!$removePhoto) {
+        $photo = uploadedPhoto($photoFile) ?? '';
     }
 
     $db->beginTransaction();
@@ -261,14 +253,10 @@ function saveRecipeForm($form, $user, $edit = false, $photoFile = null) {
 
             $oldPhoto = $lockedRecipes[0]['photo'] ?? '';
 
-            if (
-                $photo === '' &&
-                !$removePhoto &&
-                str_starts_with($oldPhoto, 'data:image/')
-            ) {
+            if ($photo === '' && !$removePhoto) {
                 $photo = $oldPhoto;
             }
-
+            
             updateRecipe(
                 $title,
                 $user,

@@ -109,34 +109,6 @@ if ($ready && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 session_destroy();
                 go('login');
 
-            case 'import':
-                if (!isset($_FILES['csv']) || $_FILES['csv']['error'] !== UPLOAD_ERR_OK || $_FILES['csv']['size'] > 1000000) {
-                    throw new DomainException('Choose a CSV file under 1 MB.');
-                }
-                $file = fopen($_FILES['csv']['tmp_name'], 'r');
-                $columns = fgetcsv($file, 0, ',', '"', '');
-                $expected = ['recipeTitle', 'recipeText', 'difficultyLevel', 'prepTime', 'photo', 'ingredients', 'cuisine', 'meal', 'keyword'];
-                if ($columns !== $expected) {
-                    fclose($file);
-                    throw new DomainException('CSV header must match the exported template.');
-                }
-                $count = 0;
-                try {
-                    while (($line = fgetcsv($file, 0, ',', '"', '')) !== false) {
-                        if (count($line) !== count($columns)) {
-                            throw new DomainException('Invalid CSV row.');
-                        }
-                        saveRecipeForm(array_combine($columns, $line), $user);
-                        $count++;
-                    }
-                } catch (Throwable $e) {
-                    error_log($e->getMessage());
-                    throw new DomainException('Import stopped after ' . $count . ' successful recipes. Check the next row for invalid or duplicate data.');
-                } finally {
-                    fclose($file);
-                }
-                go('mine');
-
             case 'create':
                 $recipeTitle = saveRecipeForm($_POST, $user, false, $_FILES['photoFile'] ?? null);
                 go('mine');
@@ -436,19 +408,11 @@ function photo($recipe) {
                     <a href="<?= url($page) ?>">Reset</a>
                 </form>
                 <?php if ($page === 'mine'): ?>
-                    <details class="panel">
-                        <summary>Import / export CSV</summary>
-                        <p>Export your own recipes for the CSV format. Imports create new recipes; titles must be unique. Open untrusted CSVs as text, not spreadsheet formulas.</p>
-                        <a class="button secondary" href="?page=export">Export my recipes / template</a>
-                        <form method="post" enctype="multipart/form-data" class="stack">
-                            <?= action('import') ?>
-                            <label>
-                                Recipe CSV
-                                <input type="file" name="csv" accept=".csv,text/csv" required>
-                            </label>
-                            <button>Import recipes</button>
-                        </form>
-                    </details>
+                    <div class="panel">
+                        <a class="button secondary" href="?page=export">
+                            Export my recipes (CSV)
+                        </a>
+                    </div>
                 <?php endif; ?>
                 <div class="sectionhead">
                     <h2><?= $page === 'feed' ? 'Explore recipes' : 'Your collection' ?></h2>
@@ -519,12 +483,7 @@ function photo($recipe) {
                         Upload a photo (optional, JPG/PNG/WebP)
                         <input type="file" name="photoFile" accept="image/jpeg,image/png,image/webp">
                     </label>
-                    <label>
-                        Or enter a direct image URL (optional)
-                        <?php $existingPhoto = $recipe['photo'] ?? ''; ?>
-                        <input type="url" name="photo" maxlength="255"
-                               value="<?= h(str_starts_with($existingPhoto, 'data:image/') ? '' : $existingPhoto) ?>">
-                    </label>
+                    <?php $existingPhoto = $recipe['photo'] ?? ''; ?>
                     <?php if ($page === 'edit' && $existingPhoto !== ''): ?>
                         <?= photo($recipe) ?>
                         <label>
